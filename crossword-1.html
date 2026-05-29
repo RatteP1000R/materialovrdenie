@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Кроссворд — Материаловедение</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0f0f0f; --surface:#1a1a1a; --border:#2e2e2e;
+  --accent:#e8c84a; --accent2:#4a9ee8; --text:#e8e8e8; --muted:#666;
+  --cell:#222; --hl:#2a2a14; --active-border:#e8c84a;
+  --correct:#0f2a0f; --wrong:#2a0f0f;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;padding:16px;}
+.container{max-width:1300px;margin:0 auto;}
+header{border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:24px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;}
+h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(32px,5vw,56px);letter-spacing:4px;color:var(--accent);line-height:1;}
+.subtitle{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;}
+.layout{display:grid;grid-template-columns:auto 1fr;gap:32px;align-items:start;}
+@media(max-width:860px){.layout{grid-template-columns:1fr;}}
+.grid-wrapper{overflow:auto;padding-bottom:4px;}
+#grid{display:inline-grid;gap:2px;background:var(--border);border:2px solid var(--border);padding:2px;}
+.cell{width:32px;height:32px;position:relative;}
+.black{background:#000;}
+.white{background:var(--cell);cursor:pointer;transition:background .1s;}
+.white:hover{background:#2c2c2c;}
+.white.hl{background:var(--hl);}
+.white.act{background:#333318;outline:2px solid var(--accent);outline-offset:-2px;z-index:2;}
+.white.ok{background:var(--correct);}
+.white.bad{background:var(--wrong);}
+.cnum{position:absolute;top:1px;left:2px;font-family:'IBM Plex Mono',monospace;font-size:7px;color:var(--accent);line-height:1;pointer-events:none;z-index:1;}
+input.ci{width:100%;height:100%;background:transparent;border:none;outline:none;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;color:var(--text);text-transform:uppercase;caret-color:var(--accent);padding-top:5px;}
+.clues-panel{min-width:260px;max-width:340px;}
+@media(max-width:860px){.clues-panel{max-width:100%;}}
+.csec{margin-bottom:24px;}
+.ctitle{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:3px;color:var(--accent2);border-bottom:1px solid var(--border);padding-bottom:5px;margin-bottom:10px;}
+.ci-item{display:flex;gap:8px;margin-bottom:6px;padding:5px 7px;border-radius:2px;cursor:pointer;transition:background .1s;align-items:flex-start;}
+.ci-item:hover{background:var(--surface);}
+.ci-item.active{background:#23230e;border-left:2px solid var(--accent);padding-left:5px;}
+.ci-num{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);font-weight:600;min-width:20px;padding-top:1px;}
+.ci-text{font-size:12px;line-height:1.45;color:#ccc;}
+.controls{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap;}
+.btn{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:7px 16px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;transition:all .15s;}
+.btn:hover{border-color:var(--accent);color:var(--accent);}
+.btn.pr{border-color:var(--accent);color:var(--accent);background:rgba(232,200,74,.07);}
+.btn.pr:hover{background:rgba(232,200,74,.15);}
+.status{margin-top:10px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);min-height:16px;}
+.status.win{color:#6dd46d;}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Материаловедение</h1>
+    <span class="subtitle">Кроссворд · 20 терминов</span>
+  </header>
+  <div class="layout">
+    <div>
+      <div class="grid-wrapper"><div id="grid"></div></div>
+      <div class="controls">
+        <button class="btn pr" onclick="checkAll()">Проверить</button>
+        <button class="btn" onclick="revealAll()">Ответы</button>
+        <button class="btn" onclick="clearAll()">Очистить</button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+    <div class="clues-panel">
+      <div class="csec"><div class="ctitle">→ По горизонтали</div><div id="ac"></div></div>
+      <div class="csec"><div class="ctitle">↓ По вертикали</div><div id="dn"></div></div>
+    </div>
+  </div>
+</div>
+<script>
+const ROWS = 18, COLS = 26;
+const ANSWER = [
+  '........П.................',
+  '.......УР.............Д...',
+  '.......ПО.............Е...',
+  '.......РЧ.............Ф...',
+  '..Д....УН......Ф......О...',
+  '.ТИ....ГО......Е....КАРБИД',
+  '.ВФ....ОС......Р..КЕРАМИКА',
+  '.ЁФ....СТЕРМООБРАБОТКАА...',
+  'ХРУПКОСТЬ......И..Р...Ц...',
+  '.ДЗО...Ь.....У.Т..Р...И...',
+  '.ОИЛ......ПЛАСТИЧНОСТЬЯ...',
+  '.СЯИ.........Т....ЗАКАЛКА.',
+  '.Т.М...С.....А.ОТЖИГ......',
+  '.Ь.Е...Т...СПЛАВ..Я.......',
+  '..КРИСТАЛЛ...О............',
+  '.......Л.....С............',
+  '.......Ь.....Т............',
+  '..........ЛИТЬЁ...........',
+];
+const WORDS = [
+  { answer:'ПРОЧНОСТЬ',     row:0,  col:8,  dir:'down',   num:1,  clue:'Способность материала сопротивляться разрушению' },
+  { answer:'УПРУГОСТЬ',     row:1,  col:7,  dir:'down',   num:2,  clue:'Способность тела восстанавливать форму после снятия нагрузки' },
+  { answer:'ДЕФОРМАЦИЯ',    row:1,  col:22, dir:'down',   num:3,  clue:'Изменение формы и размеров тела под нагрузкой' },
+  { answer:'ДИФФУЗИЯ',      row:4,  col:2,  dir:'down',   num:4,  clue:'Перенос атомов в твёрдом теле' },
+  { answer:'ФЕРРИТ',        row:4,  col:15, dir:'down',   num:5,  clue:'α-железо с растворённым углеродом' },
+  { answer:'ТВЁРДОСТЬ',     row:5,  col:1,  dir:'down',   num:6,  clue:'Сопротивление материала вдавливанию' },
+  { answer:'КАРБИД',        row:5,  col:20, dir:'across', num:7,  clue:'Соединение металла с углеродом' },
+  { answer:'КЕРАМИКА',      row:6,  col:18, dir:'across', num:8,  clue:'Неорганический неметаллический материал, обожжённый при высокой температуре' },
+  { answer:'КОРРОЗИЯ',      row:6,  col:18, dir:'down',   num:8,  clue:'Разрушение металла под действием среды' },
+  { answer:'ТЕРМООБРАБОТКА',row:7,  col:8,  dir:'across', num:9,  clue:'Совокупность операций нагрева, выдержки и охлаждения' },
+  { answer:'ХРУПКОСТЬ',     row:8,  col:0,  dir:'across', num:10, clue:'Разрушение без заметной пластической деформации' },
+  { answer:'ПОЛИМЕР',       row:8,  col:3,  dir:'down',   num:11, clue:'Высокомолекулярное органическое соединение' },
+  { answer:'УСТАЛОСТЬ',     row:9,  col:13, dir:'down',   num:12, clue:'Разрушение при циклических нагрузках' },
+  { answer:'ПЛАСТИЧНОСТЬ',  row:10, col:10, dir:'across', num:13, clue:'Способность материала к необратимой деформации без разрушения' },
+  { answer:'ЗАКАЛКА',       row:11, col:18, dir:'across', num:14, clue:'Термообработка: нагрев + резкое охлаждение' },
+  { answer:'СТАЛЬ',         row:12, col:7,  dir:'down',   num:15, clue:'Сплав железа с углеродом (до 2,14%)' },
+  { answer:'ОТЖИГ',         row:12, col:15, dir:'across', num:16, clue:'Термообработка: нагрев и медленное охлаждение' },
+  { answer:'СПЛАВ',         row:13, col:11, dir:'across', num:17, clue:'Смесь двух и более металлов' },
+  { answer:'КРИСТАЛЛ',      row:14, col:2,  dir:'across', num:18, clue:'Тело с упорядоченным расположением атомов' },
+  { answer:'ЛИТЬЁ',         row:17, col:10, dir:'across', num:19, clue:'Способ формообразования заливкой расплава' },
+];
+
+// Build grids
+const ansGrid = Array.from({length:ROWS},(_,r)=>ANSWER[r].split(''));
+const whiteGrid = Array.from({length:ROWS},(_,r)=>ANSWER[r].split('').map(ch=>ch!=='.'));
+const numGrid = Array.from({length:ROWS},()=>Array(COLS).fill(0));
+
+// Assign numbers to cells
+const cellNums = {};
+WORDS.forEach(w=>{
+  const key=`${w.row},${w.col}`;
+  cellNums[key]=w.num;
+});
+for(const [key,num] of Object.entries(cellNums)){
+  const [r,c]=key.split(',').map(Number);
+  numGrid[r][c]=num;
+}
+
+// Render grid
+const gridEl=document.getElementById('grid');
+gridEl.style.gridTemplateColumns=`repeat(${COLS},32px)`;
+gridEl.style.gridTemplateRows=`repeat(${ROWS},32px)`;
+const cellEls=[];
+for(let r=0;r<ROWS;r++){
+  cellEls[r]=[];
+  for(let c=0;c<COLS;c++){
+    const div=document.createElement('div');
+    div.className='cell '+(whiteGrid[r][c]?'white':'black');
+    if(whiteGrid[r][c]){
+      if(numGrid[r][c]){
+        const sp=document.createElement('span');
+        sp.className='cnum';sp.textContent=numGrid[r][c];div.appendChild(sp);
+      }
+      const inp=document.createElement('input');
+      inp.className='ci';inp.maxLength=1;inp.dataset.r=r;inp.dataset.c=c;
+      inp.addEventListener('keydown',onKD);
+      inp.addEventListener('input',onInp);
+      inp.addEventListener('focus',()=>onFocus(r,c));
+      div.appendChild(inp);
+      div.addEventListener('click',()=>onCellClick(r,c));
+    }
+    gridEl.appendChild(div);
+    cellEls[r][c]=div;
+  }
+}
+
+// Clues
+const acWords=WORDS.filter(w=>w.dir==='across').sort((a,b)=>a.num-b.num);
+const dnWords=WORDS.filter(w=>w.dir==='down').sort((a,b)=>a.num-b.num);
+function renderClues(list,id,dir){
+  const cont=document.getElementById(id);
+  list.forEach(w=>{
+    const div=document.createElement('div');
+    div.className='ci-item';div.id=`cl-${dir}-${w.num}`;
+    div.innerHTML=`<span class="ci-num">${w.num}</span><span class="ci-text">${w.clue}</span>`;
+    div.addEventListener('click',()=>focusWord(w));
+    cont.appendChild(div);
+  });
+}
+renderClues(acWords,'ac','across');
+renderClues(dnWords,'dn','down');
+
+// State
+let curWord=null,curDir='across';
+
+function getWord(r,c,dir){
+  return WORDS.find(w=>{
+    if(w.dir!==dir)return false;
+    if(dir==='across')return w.row===r&&c>=w.col&&c<w.col+w.answer.length;
+    return w.col===c&&r>=w.row&&r<w.row+w.answer.length;
+  });
+}
+
+function focusWord(w){
+  clearHL();
+  curWord=w;curDir=w.dir;
+  for(let i=0;i<w.answer.length;i++){
+    const r=w.dir==='across'?w.row:w.row+i;
+    const c=w.dir==='across'?w.col+i:w.col;
+    cellEls[r][c].classList.add('hl');
+  }
+  document.querySelectorAll('.ci-item').forEach(el=>el.classList.remove('active'));
+  const clEl=document.getElementById(`cl-${w.dir}-${w.num}`);
+  if(clEl){clEl.classList.add('active');clEl.scrollIntoView({block:'nearest'});}
+  // focus first empty or first cell
+  let focused=false;
+  for(let i=0;i<w.answer.length;i++){
+    const r=w.dir==='across'?w.row:w.row+i;
+    const c=w.dir==='across'?w.col+i:w.col;
+    const inp=cellEls[r][c].querySelector('input');
+    if(inp&&!inp.value&&!focused){inp.focus();focused=true;}
+  }
+  if(!focused){
+    const inp=cellEls[w.row][w.col].querySelector('input');
+    if(inp)inp.focus();
+  }
+}
+
+function clearHL(){
+  document.querySelectorAll('.white').forEach(el=>el.classList.remove('hl','act'));
+}
+
+function onCellClick(r,c){
+  if(!whiteGrid[r][c])return;
+  const wa=getWord(r,c,'across'),wd=getWord(r,c,'down');
+  if(curWord&&(curWord===getWord(r,c,curDir))){
+    const other=curDir==='across'?wd:wa;
+    if(other){focusWord(other);return;}
+  }
+  const w=getWord(r,c,curDir)||getWord(r,c,curDir==='across'?'down':'across');
+  if(w)focusWord(w);
+}
+
+function onFocus(r,c){
+  cellEls[r][c].classList.add('act');
+  const w=getWord(r,c,curDir)||getWord(r,c,curDir==='across'?'down':'across');
+  if(w&&w!==curWord)focusWord(w);
+}
+
+function onInp(e){
+  const inp=e.target;
+  inp.value=inp.value.toUpperCase().replace(/[^А-ЯЁ]/g,'').slice(-1);
+  if(inp.value)moveNext(+inp.dataset.r,+inp.dataset.c);
+  document.getElementById('status').textContent='';
+}
+
+function onKD(e){
+  const r=+e.target.dataset.r,c=+e.target.dataset.c;
+  if(e.key==='Backspace'&&!e.target.value){e.preventDefault();movePrev(r,c);}
+  if(e.key==='ArrowRight'){e.preventDefault();mvDir(r,c,0,1);}
+  if(e.key==='ArrowLeft'){e.preventDefault();mvDir(r,c,0,-1);}
+  if(e.key==='ArrowDown'){e.preventDefault();mvDir(r,c,1,0);}
+  if(e.key==='ArrowUp'){e.preventDefault();mvDir(r,c,-1,0);}
+  if(e.key==='Tab'){e.preventDefault();cycleWord(e.shiftKey?-1:1);}
+}
+
+function moveNext(r,c){
+  if(!curWord)return;
+  const dr=curWord.dir==='down'?1:0,dc=curWord.dir==='across'?1:0;
+  const nr=r+dr,nc=c+dc;
+  if(nr<ROWS&&nc<COLS&&whiteGrid[nr][nc])cellEls[nr][nc].querySelector('input')?.focus();
+}
+function movePrev(r,c){
+  if(!curWord)return;
+  const dr=curWord.dir==='down'?1:0,dc=curWord.dir==='across'?1:0;
+  const pr=r-dr,pc=c-dc;
+  if(pr>=0&&pc>=0&&whiteGrid[pr][pc]){const inp=cellEls[pr][pc].querySelector('input');if(inp){inp.value='';inp.focus();}}
+}
+function mvDir(r,c,dr,dc){
+  const nr=r+dr,nc=c+dc;
+  if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&whiteGrid[nr][nc])cellEls[nr][nc].querySelector('input')?.focus();
+}
+function cycleWord(d){
+  const all=[...acWords,...dnWords];
+  if(!curWord){focusWord(all[0]);return;}
+  const idx=all.indexOf(curWord);
+  focusWord(all[(idx+d+all.length)%all.length]);
+}
+
+function checkAll(){
+  let ok=0,total=0;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(!whiteGrid[r][c])continue;total++;
+    const inp=cellEls[r][c].querySelector('input');
+    const val=inp.value.toUpperCase(),ans=ansGrid[r][c];
+    cellEls[r][c].classList.remove('ok','bad');
+    if(val===ans){cellEls[r][c].classList.add('ok');ok++;}
+    else if(val)cellEls[r][c].classList.add('bad');
+  }
+  const st=document.getElementById('status');
+  if(ok===total){st.textContent='✓ Всё верно!';st.className='status win';}
+  else{st.textContent=`Верно: ${ok} из ${total} клеток`;st.className='status';}
+}
+function revealAll(){
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(!whiteGrid[r][c])continue;
+    const inp=cellEls[r][c].querySelector('input');
+    if(inp)inp.value=ansGrid[r][c];
+    cellEls[r][c].classList.remove('bad');cellEls[r][c].classList.add('ok');
+  }
+  document.getElementById('status').textContent='Ответы показаны';
+}
+function clearAll(){
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(!whiteGrid[r][c])continue;
+    const inp=cellEls[r][c].querySelector('input');
+    if(inp)inp.value='';
+    cellEls[r][c].classList.remove('ok','bad');
+  }
+  document.getElementById('status').textContent='';
+}
+
+focusWord(acWords[0]);
+</script>
+</body>
+</html>
